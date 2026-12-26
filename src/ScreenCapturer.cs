@@ -10,6 +10,7 @@ namespace QuickSnap
     {
         public string FilePath { get; set; }
         public string FileName { get; set; }
+        public string FolderPath { get; set; }
         public int Width { get; set; }
         public int Height { get; set; }
     }
@@ -18,15 +19,17 @@ namespace QuickSnap
     {
         public static Bitmap CaptureBounds(Rectangle bounds)
         {
-            if (bounds.Width <= 0 || bounds.Height <= 0)
+            Rectangle virtualRect = SystemInformation.VirtualScreen;
+            Rectangle clamped = Rectangle.Intersect(bounds, virtualRect);
+            if (clamped.Width <= 0 || clamped.Height <= 0)
             {
-                throw new ArgumentException("Capture bounds must be non-empty.");
+                throw new ArgumentException("截图区域超出屏幕范围或尺寸无效。");
             }
 
-            Bitmap bmp = new Bitmap(bounds.Width, bounds.Height, PixelFormat.Format32bppArgb);
+            Bitmap bmp = new Bitmap(clamped.Width, clamped.Height, PixelFormat.Format32bppArgb);
             using (Graphics g = Graphics.FromImage(bmp))
             {
-                g.CopyFromScreen(bounds.Left, bounds.Top, 0, 0, bounds.Size, CopyPixelOperation.SourceCopy);
+                g.CopyFromScreen(clamped.Left, clamped.Top, 0, 0, clamped.Size, CopyPixelOperation.SourceCopy);
             }
             return bmp;
         }
@@ -44,6 +47,37 @@ namespace QuickSnap
             return CaptureBounds(SystemInformation.VirtualScreen);
         }
 
+        public static Bitmap CaptureWindow(IntPtr hwnd)
+        {
+            if (hwnd == IntPtr.Zero)
+            {
+                throw new InvalidOperationException("未找到可截取的活动窗口。");
+            }
+
+            Rectangle bounds = NativeMethods.GetWindowBoundsAccurate(hwnd);
+            if (bounds.Width < 4 || bounds.Height < 4)
+            {
+                throw new InvalidOperationException("活动窗口尺寸无效或已最小化。");
+            }
+
+            return CaptureBounds(bounds);
+        }
+
+        public static string GetEffectiveSaveFolder(AppConfig config)
+        {
+            if (config == null || string.IsNullOrEmpty(config.SaveFolder))
+            {
+                throw new InvalidOperationException("请先选择保存文件夹。");
+            }
+
+            if (config.UseDateSubfolder)
+            {
+                return Path.Combine(config.SaveFolder, DateTime.Now.ToString("yyyy-MM-dd"));
+            }
+
+            return config.SaveFolder;
+        }
+
         public static CaptureResult SaveBitmap(Bitmap bitmap, AppConfig config)
         {
             if (bitmap == null)
@@ -55,12 +89,7 @@ namespace QuickSnap
                 throw new ArgumentNullException("config");
             }
 
-            string folder = config.SaveFolder;
-            if (string.IsNullOrEmpty(folder))
-            {
-                throw new InvalidOperationException("请先选择保存文件夹。");
-            }
-
+            string folder = GetEffectiveSaveFolder(config);
             if (!Directory.Exists(folder))
             {
                 Directory.CreateDirectory(folder);
@@ -94,6 +123,7 @@ namespace QuickSnap
             CaptureResult result = new CaptureResult();
             result.FilePath = fullPath;
             result.FileName = Path.GetFileName(fullPath);
+            result.FolderPath = folder;
             result.Width = bitmap.Width;
             result.Height = bitmap.Height;
             return result;

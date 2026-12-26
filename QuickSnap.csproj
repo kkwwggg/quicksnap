@@ -4,6 +4,7 @@
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>assets\quicksnap.ico</ApplicationIcon>
     <AssemblyName>QuickSnap</AssemblyName>
     <RootNamespace>QuickSnap</RootNamespace>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
