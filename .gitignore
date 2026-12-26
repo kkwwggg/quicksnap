@@ -1,0 +1,14 @@
+# Build outputs
+bin/
+obj/
+*.exe
+*.pdb
+
+# Local runtime config
+quicksnap.ini
+.quicksnap_write_test
+
+# IDE files
+.vs/
+*.user
+*.suo
