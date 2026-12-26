@@ -13,6 +13,7 @@ namespace QuickSnap
         public string FolderPath { get; set; }
         public int Width { get; set; }
         public int Height { get; set; }
+        public bool CopiedToClipboard { get; set; }
     }
 
     internal static class ScreenCapturer
@@ -109,15 +110,10 @@ namespace QuickSnap
                 bitmap.Save(fullPath, ImageFormat.Png);
             }
 
+            bool copied = false;
             if (config.CopyToClipboard)
             {
-                try
-                {
-                    Clipboard.SetImage(bitmap);
-                }
-                catch
-                {
-                }
+                copied = CopyBitmapToClipboard(bitmap);
             }
 
             CaptureResult result = new CaptureResult();
@@ -126,7 +122,81 @@ namespace QuickSnap
             result.FolderPath = folder;
             result.Width = bitmap.Width;
             result.Height = bitmap.Height;
+            result.CopiedToClipboard = copied;
             return result;
+        }
+
+        public static bool CopyBitmapToClipboard(Bitmap source)
+        {
+            if (source == null)
+            {
+                return false;
+            }
+
+            Bitmap opaqueBmp = null;
+            MemoryStream pngStream = null;
+            try
+            {
+                opaqueBmp = new Bitmap(source.Width, source.Height, PixelFormat.Format24bppRgb);
+                using (Graphics g = Graphics.FromImage(opaqueBmp))
+                {
+                    g.Clear(Color.White);
+                    g.DrawImageUnscaled(source, 0, 0);
+                }
+
+                pngStream = new MemoryStream();
+                opaqueBmp.Save(pngStream, ImageFormat.Png);
+                pngStream.Position = 0;
+
+                DataObject data = new DataObject();
+                data.SetData(DataFormats.Bitmap, true, opaqueBmp);
+                data.SetData("PNG", false, pngStream);
+
+                Clipboard.SetDataObject(data, true, 10, 50);
+                return true;
+            }
+            catch
+            {
+                try
+                {
+                    if (opaqueBmp != null)
+                    {
+                        Clipboard.SetImage(opaqueBmp);
+                        return true;
+                    }
+                }
+                catch
+                {
+                }
+                return false;
+            }
+            finally
+            {
+                if (pngStream != null) pngStream.Dispose();
+                if (opaqueBmp != null) opaqueBmp.Dispose();
+            }
+        }
+
+        public static bool CopyImageFileToClipboard(string filePath)
+        {
+            if (string.IsNullOrEmpty(filePath) || !File.Exists(filePath))
+            {
+                return false;
+            }
+
+            try
+            {
+                using (FileStream fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                using (Image img = Image.FromStream(fs))
+                using (Bitmap bmp = new Bitmap(img))
+                {
+                    return CopyBitmapToClipboard(bmp);
+                }
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         private static string BuildUniqueFilePath(string folder, string prefix, string ext, string namingMode)

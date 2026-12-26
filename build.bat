@@ -22,6 +22,7 @@ echo 正在编译 QuickSnap.exe ...
     src\NativeMethods.cs ^
     src\FolderPickerHelper.cs ^
     src\StartupHelper.cs ^
+    src\DesktopShortcutHelper.cs ^
     src\AppConfig.cs ^
     src\ScreenCapturer.cs ^
     src\IconFactory.cs ^
@@ -37,6 +38,10 @@ if errorlevel 1 (
     exit /b 1
 )
 
-echo [成功] 已生成 QuickSnap.exe，正在启动...
+echo [成功] 已生成 %~dp0QuickSnap.exe
+echo 正在创建桌面快捷方式...
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$ws = New-Object -ComObject WScript.Shell; $desk = [Environment]::GetFolderPath('Desktop'); $lnk = $ws.CreateShortcut((Join-Path $desk 'QuickSnap 快截.lnk')); $lnk.TargetPath = '%~dp0QuickSnap.exe'; $lnk.WorkingDirectory = '%~dp0'; $lnk.IconLocation = '%~dp0QuickSnap.exe,0'; $lnk.Save()" >nul 2>&1
+
+echo 正在启动 QuickSnap.exe ...
 start "" "%~dp0QuickSnap.exe"
 endlocal

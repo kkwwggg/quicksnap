@@ -25,8 +25,8 @@ namespace QuickSnap
         private const int HOTKEY_ID_ACTIVE_WINDOW = 1004;
         private const int HOTKEY_ID_UNDO = 1005;
 
-        private const int EXPANDED_WIDTH = 564;
-        private const int COMPACT_WIDTH = 228;
+        private const int EXPANDED_WIDTH = 594;
+        private const int COMPACT_WIDTH = 256;
         private const int BAR_HEIGHT = 44;
         private const int DOCK_STRIP_THICKNESS = 7;
 
@@ -38,10 +38,12 @@ namespace QuickSnap
         private NotifyIcon _trayIcon;
         private ToolTip _toolTip;
         private System.Windows.Forms.Timer _dockTimer;
+        private int _topMostTickCounter;
 
         private int _sessionCount;
         private bool _isCompact;
         private bool _isCapturing;
+        private bool _pauseTopMostGuard;
         private bool _forceExit;
         private bool _initialHideDone;
 
@@ -60,6 +62,7 @@ namespace QuickSnap
         private Button _moreBtn;
         private Button _undoBtn;
         private Button _countBtn;
+        private Button _pinBtn;
         private Button _settingsBtn;
         private Button _compactBtn;
         private Button _trayBtn;
@@ -69,7 +72,9 @@ namespace QuickSnap
         private MenuItem _trayRegionItem;
         private MenuItem _trayRepeatItem;
         private MenuItem _trayWindowItem;
+        private MenuItem _trayCopyLastItem;
         private MenuItem _trayUndoItem;
+        private MenuItem _trayPinItem;
         private MenuItem _trayRecentMenu;
 
         public FloatingToolbarForm(AppConfig config, bool startHiddenInTray)
@@ -81,7 +86,7 @@ namespace QuickSnap
             _dockEdge = DockEdge.None;
 
             FormBorderStyle = FormBorderStyle.None;
-            TopMost = true;
+            TopMost = _config.PinAlwaysOnTop;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.Manual;
             DoubleBuffered = true;
@@ -103,7 +108,7 @@ namespace QuickSnap
 
             _dockTimer = new System.Windows.Forms.Timer();
             _dockTimer.Interval = 120;
-            _dockTimer.Tick += OnDockTimerTick;
+            _dockTimer.Tick += OnMaintenanceTimerTick;
             _dockTimer.Start();
         }
 
@@ -184,19 +189,24 @@ namespace QuickSnap
             _countBtn.Click += delegate { OpenSaveFolder(); };
             Controls.Add(_countBtn);
 
-            _settingsBtn = CreateIconButton("⚙", 444);
+            _pinBtn = CreateIconButton("📌", 444);
+            _pinBtn.Width = 28;
+            _pinBtn.Click += delegate { TogglePinAlwaysOnTop(); };
+            Controls.Add(_pinBtn);
+
+            _settingsBtn = CreateIconButton("⚙", 476);
             _settingsBtn.Click += delegate { OpenSettings(); };
             Controls.Add(_settingsBtn);
 
-            _compactBtn = CreateIconButton("◂", 470);
+            _compactBtn = CreateIconButton("◂", 502);
             _compactBtn.Click += delegate { ToggleCompactMode(); };
             Controls.Add(_compactBtn);
 
-            _trayBtn = CreateIconButton("—", 496);
+            _trayBtn = CreateIconButton("—", 528);
             _trayBtn.Click += delegate { HideToTray(); };
             Controls.Add(_trayBtn);
 
-            _closeBtn = CreateIconButton("×", 522);
+            _closeBtn = CreateIconButton("×", 554);
             _closeBtn.FlatAppearance.MouseOverBackColor = Color.FromArgb(185, 28, 28);
             _closeBtn.Click += delegate { ExitApplication(); };
             Controls.Add(_closeBtn);
@@ -245,6 +255,7 @@ namespace QuickSnap
             _trayRegionItem = new MenuItem("框选截图", delegate { TriggerRegionCapture(true); });
             _trayRepeatItem = new MenuItem("重复上次选区", delegate { TriggerRepeatRegionCapture(true); });
             _trayWindowItem = new MenuItem("活动窗口截图", delegate { TriggerActiveWindowCapture(true); });
+            _trayCopyLastItem = new MenuItem("重新复制上一张到剪贴板", delegate { CopyLastCaptureToClipboard(); });
             _trayUndoItem = new MenuItem("撤回上一张截图（移入回收站）", delegate { UndoLastCapture(); });
 
             MenuItem delayMenu = new MenuItem("延时截图");
@@ -255,9 +266,11 @@ namespace QuickSnap
             delayMenu.MenuItems.Add(new MenuItem("5 秒后全屏截图", delegate { StartDelayedCapture(5, "全屏截图", delegate { TriggerFullScreenCapture(true); }); }));
             delayMenu.MenuItems.Add(new MenuItem("5 秒后框选截图", delegate { StartDelayedCapture(5, "框选截图", delegate { TriggerRegionCapture(true); }); }));
 
+            _trayPinItem = new MenuItem("固定在最前面（始终置顶）", delegate { TogglePinAlwaysOnTop(); });
             _trayRecentMenu = new MenuItem("快速切换最近文件夹");
             MenuItem pickFolderItem = new MenuItem("选择新保存文件夹...", delegate { SelectSaveFolder(); });
             MenuItem openFolderItem = new MenuItem("打开保存文件夹", delegate { OpenSaveFolder(); });
+            MenuItem desktopShortcutItem = new MenuItem("在桌面创建快捷方式", delegate { CreateDesktopShortcutFromUi(); });
             MenuItem toggleBarItem = new MenuItem("显示 / 隐藏悬浮工具条", delegate { ToggleToolbarVisibility(); });
             MenuItem settingsItem = new MenuItem("设置...", delegate { OpenSettings(); });
             MenuItem exitItem = new MenuItem("退出 QuickSnap", delegate { ExitApplication(); });
@@ -267,11 +280,14 @@ namespace QuickSnap
             menu.MenuItems.Add(_trayRepeatItem);
             menu.MenuItems.Add(_trayWindowItem);
             menu.MenuItems.Add(delayMenu);
+            menu.MenuItems.Add(_trayCopyLastItem);
             menu.MenuItems.Add(_trayUndoItem);
             menu.MenuItems.Add("-");
+            menu.MenuItems.Add(_trayPinItem);
             menu.MenuItems.Add(pickFolderItem);
             menu.MenuItems.Add(_trayRecentMenu);
             menu.MenuItems.Add(openFolderItem);
+            menu.MenuItems.Add(desktopShortcutItem);
             menu.MenuItems.Add("-");
             menu.MenuItems.Add(toggleBarItem);
             menu.MenuItems.Add(settingsItem);
@@ -292,6 +308,7 @@ namespace QuickSnap
             menu.BackColor = Color.FromArgb(30, 35, 46);
             menu.ForeColor = Color.White;
             menu.ShowImageMargin = false;
+            menu.Closed += delegate { _pauseTopMostGuard = false; };
 
             ToolStripMenuItem openItem = new ToolStripMenuItem("📂 打开当前文件夹");
             openItem.ForeColor = Color.White;
@@ -338,6 +355,7 @@ namespace QuickSnap
                 }
             }
 
+            _pauseTopMostGuard = true;
             menu.Show(anchor, new Point(0, anchor.Height + 4));
         }
 
@@ -347,12 +365,19 @@ namespace QuickSnap
             menu.BackColor = Color.FromArgb(30, 35, 46);
             menu.ForeColor = Color.White;
             menu.ShowImageMargin = false;
+            menu.Closed += delegate { _pauseTopMostGuard = false; };
 
             string repeatHot = AppConfig.FormatHotkey(_config.RepeatRegionModifiers, _config.RepeatRegionKey);
             ToolStripMenuItem repeatItem = new ToolStripMenuItem("🔁 重复上次选区连拍  (" + repeatHot + ")");
             repeatItem.ForeColor = Color.White;
             repeatItem.Click += delegate { TriggerRepeatRegionCapture(false); };
             menu.Items.Add(repeatItem);
+
+            ToolStripMenuItem copyLastItem = new ToolStripMenuItem("📋 重新复制上一张截图（直接 Ctrl+V 粘贴）");
+            copyLastItem.ForeColor = Color.White;
+            copyLastItem.Enabled = _savedHistory.Count > 0;
+            copyLastItem.Click += delegate { CopyLastCaptureToClipboard(); };
+            menu.Items.Add(copyLastItem);
 
             menu.Items.Add(new ToolStripSeparator());
 
@@ -394,6 +419,12 @@ namespace QuickSnap
             };
             menu.Items.Add(annotateToggle);
 
+            ToolStripMenuItem shortcutItem = new ToolStripMenuItem("🖥️ 在桌面创建快捷方式");
+            shortcutItem.ForeColor = Color.FromArgb(209, 213, 219);
+            shortcutItem.Click += delegate { CreateDesktopShortcutFromUi(); };
+            menu.Items.Add(shortcutItem);
+
+            _pauseTopMostGuard = true;
             menu.Show(anchor, new Point(0, anchor.Height + 4));
         }
 
@@ -432,7 +463,10 @@ namespace QuickSnap
             {
                 _initialHideDone = true;
                 Hide();
+                return;
             }
+
+            ApplyTopMostState();
         }
 
         protected override void OnResize(EventArgs e)
@@ -448,6 +482,31 @@ namespace QuickSnap
             {
                 _config.ToolbarX = Left;
                 _config.ToolbarY = Top;
+            }
+        }
+
+        private void ApplyTopMostState()
+        {
+            TopMost = _config.PinAlwaysOnTop;
+            if (IsHandleCreated && Visible)
+            {
+                NativeMethods.EnforceTopMost(Handle, _config.PinAlwaysOnTop);
+            }
+        }
+
+        private void TogglePinAlwaysOnTop()
+        {
+            _config.PinAlwaysOnTop = !_config.PinAlwaysOnTop;
+            _config.Save();
+            ApplyTopMostState();
+            RefreshLabels();
+
+            if (_config.ShowToast)
+            {
+                ToastForm.ShowMessage(
+                    _config.PinAlwaysOnTop ? "📌 已固定置顶" : "已取消固定置顶",
+                    _config.PinAlwaysOnTop ? "不管点击哪个窗口，悬浮条都会保持在最前面" : "悬浮条可被其他窗口覆盖，随时可再点 📌 固定",
+                    false);
             }
         }
 
@@ -480,7 +539,7 @@ namespace QuickSnap
             }
 
             using (GraphicsPath path = IconFactory.CreateRoundedRect(new Rectangle(0, 0, Width - 1, Height - 1), 10))
-            using (Pen borderPen = new Pen(Color.FromArgb(60, 70, 88), 1.5f))
+            using (Pen borderPen = new Pen(_config.PinAlwaysOnTop ? Color.FromArgb(59, 130, 246) : Color.FromArgb(60, 70, 88), 1.5f))
             {
                 e.Graphics.DrawPath(borderPen, path);
             }
@@ -612,9 +671,25 @@ namespace QuickSnap
             }
         }
 
-        private void OnDockTimerTick(object sender, EventArgs e)
+        private void OnMaintenanceTimerTick(object sender, EventArgs e)
         {
-            if (!Visible || _isCapturing || !_config.AutoDockEdge || _dockEdge == DockEdge.None)
+            if (!Visible || _isCapturing)
+            {
+                return;
+            }
+
+            // Re-assert Win32 HWND_TOPMOST periodically when pinned so clicking any app never buries the bar
+            if (_config.PinAlwaysOnTop && !_pauseTopMostGuard)
+            {
+                _topMostTickCounter++;
+                if (_topMostTickCounter >= 4)
+                {
+                    _topMostTickCounter = 0;
+                    NativeMethods.EnforceTopMost(Handle, true);
+                }
+            }
+
+            if (!_config.AutoDockEdge || _dockEdge == DockEdge.None)
             {
                 return;
             }
@@ -722,6 +797,7 @@ namespace QuickSnap
             _gripLabel.Visible = true;
             _regionBtn.Visible = true;
             _fullBtn.Visible = true;
+            _pinBtn.Visible = true;
             _compactBtn.Visible = true;
             _closeBtn.Visible = true;
 
@@ -738,9 +814,10 @@ namespace QuickSnap
 
                 _regionBtn.Location = new Point(26, 8);
                 _fullBtn.Location = new Point(82, 8);
-                _compactBtn.Location = new Point(142, 8);
+                _pinBtn.Location = new Point(138, 8);
+                _compactBtn.Location = new Point(172, 8);
                 _compactBtn.Text = "▸";
-                _closeBtn.Location = new Point(172, 8);
+                _closeBtn.Location = new Point(202, 8);
                 Size = new Size(COMPACT_WIDTH, BAR_HEIGHT);
             }
             else
@@ -756,9 +833,10 @@ namespace QuickSnap
 
                 _regionBtn.Location = new Point(168, 8);
                 _fullBtn.Location = new Point(223, 8);
-                _compactBtn.Location = new Point(470, 8);
+                _pinBtn.Location = new Point(444, 8);
+                _compactBtn.Location = new Point(502, 8);
                 _compactBtn.Text = "◂";
-                _closeBtn.Location = new Point(522, 8);
+                _closeBtn.Location = new Point(554, 8);
                 Size = new Size(EXPANDED_WIDTH, BAR_HEIGHT);
             }
         }
@@ -772,6 +850,17 @@ namespace QuickSnap
                 ? Color.FromArgb(251, 191, 36)
                 : Color.FromArgb(95, 104, 120);
 
+            if (_config.PinAlwaysOnTop)
+            {
+                _pinBtn.BackColor = Color.FromArgb(29, 78, 216);
+                _pinBtn.ForeColor = Color.White;
+            }
+            else
+            {
+                _pinBtn.BackColor = Color.Transparent;
+                _pinBtn.ForeColor = Color.FromArgb(130, 140, 155);
+            }
+
             string fullHot = AppConfig.FormatHotkey(_config.FullScreenModifiers, _config.FullScreenKey);
             string regionHot = AppConfig.FormatHotkey(_config.RegionModifiers, _config.RegionKey);
             string repeatHot = AppConfig.FormatHotkey(_config.RepeatRegionModifiers, _config.RepeatRegionKey);
@@ -781,15 +870,18 @@ namespace QuickSnap
             string dateNote = _config.UseDateSubfolder ? "（已启用按日期子目录）" : "";
             _toolTip.SetToolTip(_folderBtn, "保存目录: " + _config.SaveFolder + " " + dateNote + "\n左键选择文件夹 · 右键查看最近目录");
             _toolTip.SetToolTip(_recentBtn, "快速切换最近用过的文件夹 / 日期子目录");
-            _toolTip.SetToolTip(_regionBtn, "鼠标框选区域截图 (" + regionHot + ")");
-            _toolTip.SetToolTip(_fullBtn, "一键全屏静默截图 (" + fullHot + ")");
+            _toolTip.SetToolTip(_regionBtn, "鼠标框选区域截图 (" + regionHot + ") · 保存并自动复制可直接 Ctrl+V 粘贴");
+            _toolTip.SetToolTip(_fullBtn, "一键全屏静默截图 (" + fullHot + ") · 保存并自动复制可直接 Ctrl+V 粘贴");
             _toolTip.SetToolTip(_windowBtn, "精准截取当前活动窗口 (" + winHot + ")");
-            _toolTip.SetToolTip(_moreBtn, "更多：重复上次选区 (" + repeatHot + ")、延时截图、标注模式");
+            _toolTip.SetToolTip(_moreBtn, "更多：重复上次选区 (" + repeatHot + ")、延时截图、重新复制、创建桌面快捷方式");
             _toolTip.SetToolTip(_undoBtn, _savedHistory.Count > 0
                 ? "撤回并删除上一张截图到回收站 (" + undoHot + ")"
                 : "暂无可撤回的截图 (" + undoHot + ")");
             _toolTip.SetToolTip(_countBtn, "本次已保存 " + _sessionCount + " 张 · 点击打开保存目录");
-            _toolTip.SetToolTip(_settingsBtn, "打开设置（快捷键 / 格式 / 贴边隐藏 / 开机自启）");
+            _toolTip.SetToolTip(_pinBtn, _config.PinAlwaysOnTop
+                ? "📌 已固定置顶：点任何窗口都在最前（点击取消固定）"
+                : "📌 未固定：点击固定在最前面（不管点哪个窗口都在）");
+            _toolTip.SetToolTip(_settingsBtn, "打开设置（快捷键 / 格式 / 固定置顶 / 开机自启 / 桌面快捷方式）");
             _toolTip.SetToolTip(_compactBtn, _isCompact ? "展开完整工具条" : "收起为迷你按钮");
             _toolTip.SetToolTip(_trayBtn, "隐藏到系统托盘（快捷键继续生效）");
             _toolTip.SetToolTip(_closeBtn, "退出 QuickSnap");
@@ -798,10 +890,13 @@ namespace QuickSnap
             _trayRegionItem.Text = string.Format("框选截图 ({0})", regionHot);
             _trayRepeatItem.Text = string.Format("重复上次选区 ({0})", repeatHot);
             _trayWindowItem.Text = string.Format("活动窗口截图 ({0})", winHot);
+            _trayCopyLastItem.Enabled = _savedHistory.Count > 0;
             _trayUndoItem.Text = string.Format("撤回上一张截图 ({0})", undoHot);
             _trayUndoItem.Enabled = _savedHistory.Count > 0;
+            _trayPinItem.Checked = _config.PinAlwaysOnTop;
 
             RebuildTrayRecentFoldersMenu();
+            Invalidate();
         }
 
         private void RebuildTrayRecentFoldersMenu()
@@ -882,10 +977,19 @@ namespace QuickSnap
 
         private void SelectSaveFolder()
         {
-            string picked = FolderPickerHelper.PickFolder(this, _config.SaveFolder, "选择截图保存文件夹");
-            if (!string.IsNullOrEmpty(picked))
+            _pauseTopMostGuard = true;
+            try
             {
-                SwitchSaveFolder(picked);
+                string picked = FolderPickerHelper.PickFolder(this, _config.SaveFolder, "选择截图保存文件夹");
+                if (!string.IsNullOrEmpty(picked))
+                {
+                    SwitchSaveFolder(picked);
+                }
+            }
+            finally
+            {
+                _pauseTopMostGuard = false;
+                ApplyTopMostState();
             }
         }
 
@@ -910,6 +1014,39 @@ namespace QuickSnap
             }
         }
 
+        private void CreateDesktopShortcutFromUi()
+        {
+            string shortcutPath;
+            string error;
+            if (DesktopShortcutHelper.CreateDesktopShortcut(out shortcutPath, out error))
+            {
+                ToastForm.ShowMessage("✓ 已在桌面创建快捷方式", Path.GetFileName(shortcutPath), false);
+            }
+            else
+            {
+                ToastForm.ShowMessage("创建桌面快捷方式失败", error, true);
+            }
+        }
+
+        private void CopyLastCaptureToClipboard()
+        {
+            if (_savedHistory.Count == 0)
+            {
+                ToastForm.ShowMessage("暂无可复制的截图", "请先截图后再试", false);
+                return;
+            }
+
+            string lastPath = _savedHistory.Peek();
+            if (ScreenCapturer.CopyImageFileToClipboard(lastPath))
+            {
+                ToastForm.ShowMessage("📋 已复制到剪贴板", "可直接 Ctrl+V 粘贴发给微信/QQ/好友", false);
+            }
+            else
+            {
+                ToastForm.ShowMessage("复制失败", "上一张截图文件可能已被移动或删除", true);
+            }
+        }
+
         private void StartDelayedCapture(int seconds, string label, Action action)
         {
             if (_isCapturing)
@@ -919,6 +1056,18 @@ namespace QuickSnap
 
             CountdownForm countdown = new CountdownForm(seconds, label, action);
             countdown.StartCountdown();
+        }
+
+        private void RestoreToolbarAfterCapture(bool wasVisible)
+        {
+            if (wasVisible && !IsDisposed)
+            {
+                NativeMethods.ShowWindow(Handle, NativeMethods.SW_SHOWNOACTIVATE);
+                if (_config.PinAlwaysOnTop)
+                {
+                    NativeMethods.EnforceTopMost(Handle, true);
+                }
+            }
         }
 
         private void TriggerFullScreenCapture(bool fromHotkey)
@@ -952,10 +1101,7 @@ namespace QuickSnap
             }
             finally
             {
-                if (wasVisible && !IsDisposed)
-                {
-                    NativeMethods.ShowWindow(Handle, NativeMethods.SW_SHOWNOACTIVATE);
-                }
+                RestoreToolbarAfterCapture(wasVisible);
                 _isCapturing = false;
             }
         }
@@ -998,10 +1144,7 @@ namespace QuickSnap
             }
             finally
             {
-                if (wasVisible && !IsDisposed)
-                {
-                    NativeMethods.ShowWindow(Handle, NativeMethods.SW_SHOWNOACTIVATE);
-                }
+                RestoreToolbarAfterCapture(wasVisible);
                 _isCapturing = false;
             }
         }
@@ -1051,10 +1194,7 @@ namespace QuickSnap
             }
             finally
             {
-                if (wasVisible && !IsDisposed)
-                {
-                    NativeMethods.ShowWindow(Handle, NativeMethods.SW_SHOWNOACTIVATE);
-                }
+                RestoreToolbarAfterCapture(wasVisible);
                 _isCapturing = false;
             }
         }
@@ -1100,10 +1240,7 @@ namespace QuickSnap
             }
             finally
             {
-                if (wasVisible && !IsDisposed)
-                {
-                    NativeMethods.ShowWindow(Handle, NativeMethods.SW_SHOWNOACTIVATE);
-                }
+                RestoreToolbarAfterCapture(wasVisible);
                 _isCapturing = false;
             }
         }
@@ -1162,7 +1299,8 @@ namespace QuickSnap
 
             if (_config.ShowToast)
             {
-                string title = string.Format("✓ {0}已保存 ({1}×{2})", tag, saved.Width, saved.Height);
+                string pasteHint = saved.CopiedToClipboard ? " · 可 Ctrl+V 粘贴" : "";
+                string title = string.Format("✓ {0}已保存 ({1}×{2}){3}", tag, saved.Width, saved.Height, pasteHint);
                 string detail = string.Format("{0}  →  {1}", saved.FileName, GetFolderShortName(saved.FolderPath));
                 ToastForm.ShowMessage(title, detail, false);
             }
@@ -1175,6 +1313,7 @@ namespace QuickSnap
                 ExpandFromDock();
             }
 
+            _pauseTopMostGuard = true;
             UnregisterAllHotkeys();
             try
             {
@@ -1199,6 +1338,8 @@ namespace QuickSnap
             }
             finally
             {
+                _pauseTopMostGuard = false;
+                ApplyTopMostState();
                 RegisterAllHotkeys(true);
             }
         }
@@ -1229,7 +1370,7 @@ namespace QuickSnap
             else
             {
                 Show();
-                TopMost = true;
+                ApplyTopMostState();
                 BringToFront();
             }
         }

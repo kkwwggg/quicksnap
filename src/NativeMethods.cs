@@ -13,6 +13,13 @@ namespace QuickSnap
         public const int SW_HIDE = 0;
         public const int SW_SHOWNOACTIVATE = 4;
 
+        private static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
+        private static readonly IntPtr HWND_NOTOPMOST = new IntPtr(-2);
+        private const uint SWP_NOSIZE = 0x0001;
+        private const uint SWP_NOMOVE = 0x0002;
+        private const uint SWP_NOACTIVATE = 0x0010;
+        private const uint SWP_SHOWWINDOW = 0x0040;
+
         public const int WS_EX_TOPMOST = 0x00000008;
         public const int WS_EX_TRANSPARENT = 0x00000020;
         public const int WS_EX_TOOLWINDOW = 0x00000080;
@@ -73,6 +80,27 @@ namespace QuickSnap
 
         [DllImport("user32.dll")]
         public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint uFlags);
+
+        public static void EnforceTopMost(IntPtr hWnd, bool topMost)
+        {
+            if (hWnd == IntPtr.Zero)
+            {
+                return;
+            }
+
+            try
+            {
+                IntPtr insertAfter = topMost ? HWND_TOPMOST : HWND_NOTOPMOST;
+                SetWindowPos(hWnd, insertAfter, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            }
+            catch
+            {
+            }
+        }
 
         [DllImport("user32.dll")]
         public static extern bool ReleaseCapture();

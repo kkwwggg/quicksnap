@@ -28,6 +28,7 @@ namespace QuickSnap
         private CheckBox _clipboardCheck;
         private CheckBox _toastCheck;
         private CheckBox _annotationCheck;
+        private CheckBox _pinTopMostCheck;
         private CheckBox _autoDockCheck;
         private CheckBox _autoStartCheck;
 
@@ -49,7 +50,7 @@ namespace QuickSnap
             BackColor = Color.FromArgb(24, 28, 36);
             ForeColor = Color.FromArgb(243, 244, 246);
             Font = new Font("Microsoft YaHei UI", 9f);
-            ClientSize = new Size(510, 610);
+            ClientSize = new Size(520, 642);
 
             BuildLayout();
         }
@@ -59,11 +60,11 @@ namespace QuickSnap
             int y = 16;
             int labelX = 20;
             int inputX = 138;
-            int inputW = 348;
+            int inputW = 358;
 
             AddLabel("保存文件夹", labelX, y + 4);
-            _folderBox = CreateTextBox(inputX, y, 268, _working.SaveFolder);
-            Button browseBtn = CreateButton("选择...", inputX + 276, y - 1, 72, 26, Color.FromArgb(55, 65, 81));
+            _folderBox = CreateTextBox(inputX, y, 278, _working.SaveFolder);
+            Button browseBtn = CreateButton("选择...", inputX + 286, y - 1, 72, 26, Color.FromArgb(55, 65, 81));
             browseBtn.Click += OnBrowseFolder;
             Controls.Add(_folderBox);
             Controls.Add(browseBtn);
@@ -77,20 +78,20 @@ namespace QuickSnap
             y += 24;
 
             AddLabel("一键全屏", labelX, y + 4);
-            _fullHotkeyBox = CreateHotkeyBox(inputX, y, 150, _working.FullScreenModifiers, _working.FullScreenKey, 0);
+            _fullHotkeyBox = CreateHotkeyBox(inputX, y, 154, _working.FullScreenModifiers, _working.FullScreenKey, 0);
             Controls.Add(_fullHotkeyBox);
 
-            AddLabel("框选区域", inputX + 162, y + 4);
-            _regionHotkeyBox = CreateHotkeyBox(inputX + 226, y, 122, _working.RegionModifiers, _working.RegionKey, 1);
+            AddLabel("框选区域", inputX + 166, y + 4);
+            _regionHotkeyBox = CreateHotkeyBox(inputX + 230, y, 128, _working.RegionModifiers, _working.RegionKey, 1);
             Controls.Add(_regionHotkeyBox);
             y += 36;
 
             AddLabel("重复上次选区", labelX, y + 4);
-            _repeatHotkeyBox = CreateHotkeyBox(inputX, y, 150, _working.RepeatRegionModifiers, _working.RepeatRegionKey, 2);
+            _repeatHotkeyBox = CreateHotkeyBox(inputX, y, 154, _working.RepeatRegionModifiers, _working.RepeatRegionKey, 2);
             Controls.Add(_repeatHotkeyBox);
 
-            AddLabel("活动窗口", inputX + 162, y + 4);
-            _windowHotkeyBox = CreateHotkeyBox(inputX + 226, y, 122, _working.ActiveWindowModifiers, _working.ActiveWindowKey, 3);
+            AddLabel("活动窗口", inputX + 166, y + 4);
+            _windowHotkeyBox = CreateHotkeyBox(inputX + 230, y, 128, _working.ActiveWindowModifiers, _working.ActiveWindowKey, 3);
             Controls.Add(_windowHotkeyBox);
             y += 36;
 
@@ -103,11 +104,11 @@ namespace QuickSnap
             y += 24;
 
             AddLabel("文件前缀", labelX, y + 4);
-            _prefixBox = CreateTextBox(inputX, y, 130, _working.FilePrefix);
+            _prefixBox = CreateTextBox(inputX, y, 134, _working.FilePrefix);
             Controls.Add(_prefixBox);
 
-            AddLabel("图片格式", inputX + 152, y + 4);
-            _formatCombo = CreateComboBox(inputX + 222, y, 126);
+            AddLabel("图片格式", inputX + 156, y + 4);
+            _formatCombo = CreateComboBox(inputX + 226, y, 132);
             _formatCombo.Items.Add("PNG (无损)");
             _formatCombo.Items.Add("JPG (轻量)");
             _formatCombo.SelectedIndex = string.Equals(_working.ImageFormat, "jpg", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
@@ -123,14 +124,14 @@ namespace QuickSnap
             y += 36;
 
             AddLabel("延时秒数", labelX, y + 4);
-            _delayCombo = CreateComboBox(inputX, y, 130);
+            _delayCombo = CreateComboBox(inputX, y, 134);
             _delayCombo.Items.Add("3 秒倒计时");
             _delayCombo.Items.Add("5 秒倒计时");
             _delayCombo.SelectedIndex = (_working.DelaySeconds == 5) ? 1 : 0;
             Controls.Add(_delayCombo);
 
-            AddLabel("悬浮透明度", inputX + 152, y + 4);
-            _opacityCombo = CreateComboBox(inputX + 226, y, 122);
+            AddLabel("悬浮透明度", inputX + 156, y + 4);
+            _opacityCombo = CreateComboBox(inputX + 230, y, 128);
             _opacityCombo.Items.Add("100% (不透明)");
             _opacityCombo.Items.Add("95% (推荐)");
             _opacityCombo.Items.Add("85% (半透明)");
@@ -139,12 +140,16 @@ namespace QuickSnap
             Controls.Add(_opacityCombo);
             y += 40;
 
-            _allMonitorsCheck = CreateCheckBox("一键全屏时截取所有显示器（否则仅主屏）", labelX, y, _working.CaptureAllMonitors);
-            Controls.Add(_allMonitorsCheck);
+            _pinTopMostCheck = CreateCheckBox("📌 始终固定在最前面（不管点击哪个窗口，悬浮条都保持可见）", labelX, y, _working.PinAlwaysOnTop);
+            Controls.Add(_pinTopMostCheck);
             y += 28;
 
-            _clipboardCheck = CreateCheckBox("保存截图的同时自动复制到剪贴板", labelX, y, _working.CopyToClipboard);
+            _clipboardCheck = CreateCheckBox("📋 截图后自动复制到剪贴板（微信/QQ/网页可直接 Ctrl+V 粘贴发给别人）", labelX, y, _working.CopyToClipboard);
             Controls.Add(_clipboardCheck);
+            y += 28;
+
+            _allMonitorsCheck = CreateCheckBox("一键全屏时截取所有显示器（否则仅主屏）", labelX, y, _working.CaptureAllMonitors);
+            Controls.Add(_allMonitorsCheck);
             y += 28;
 
             _toastCheck = CreateCheckBox("静默保存后在右下角显示轻提示（不抢焦点）", labelX, y, _working.ShowToast);
@@ -155,7 +160,7 @@ namespace QuickSnap
             Controls.Add(_annotationCheck);
             y += 28;
 
-            _autoDockCheck = CreateCheckBox("悬浮条拖到屏幕顶部或侧边时自动贴边隐藏", labelX, y, _working.AutoDockEdge);
+            _autoDockCheck = CreateCheckBox("悬浮条拖到屏幕边缘时自动贴边隐藏（关闭则始终完整显示）", labelX, y, _working.AutoDockEdge);
             Controls.Add(_autoDockCheck);
             y += 28;
 
@@ -163,14 +168,32 @@ namespace QuickSnap
             Controls.Add(_autoStartCheck);
             y += 38;
 
-            Button cancelBtn = CreateButton("取消", 316, y, 80, 32, Color.FromArgb(55, 65, 81));
+            Button shortcutBtn = CreateButton("创建桌面快捷方式", labelX, y, 134, 32, Color.FromArgb(45, 53, 68));
+            shortcutBtn.Click += OnCreateShortcutClicked;
+
+            Button cancelBtn = CreateButton("取消", 326, y, 80, 32, Color.FromArgb(55, 65, 81));
             cancelBtn.Click += delegate { DialogResult = DialogResult.Cancel; Close(); };
 
-            Button saveBtn = CreateButton("保存设置", 406, y, 80, 32, Color.FromArgb(37, 99, 235));
+            Button saveBtn = CreateButton("保存设置", 416, y, 80, 32, Color.FromArgb(37, 99, 235));
             saveBtn.Click += OnSaveClicked;
 
+            Controls.Add(shortcutBtn);
             Controls.Add(cancelBtn);
             Controls.Add(saveBtn);
+        }
+
+        private void OnCreateShortcutClicked(object sender, EventArgs e)
+        {
+            string shortcutPath;
+            string error;
+            if (DesktopShortcutHelper.CreateDesktopShortcut(out shortcutPath, out error))
+            {
+                MessageBox.Show(this, "已在桌面创建快捷方式：\n" + shortcutPath, "创建成功", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            else
+            {
+                MessageBox.Show(this, "创建桌面快捷方式失败：\n" + error, "提示", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
         }
 
         private static int OpacityToIndex(int pct)
@@ -184,7 +207,7 @@ namespace QuickSnap
         private static int IndexToOpacity(int idx)
         {
             if (idx == 0) return 100;
-            if (idx == 1) return 95;
+            if (idx == 1) return 96;
             if (idx == 2) return 85;
             return 75;
         }
@@ -343,6 +366,7 @@ namespace QuickSnap
             _working.NamingMode = _namingCombo.SelectedIndex == 1 ? "sequence" : "timestamp";
             _working.DelaySeconds = _delayCombo.SelectedIndex == 1 ? 5 : 3;
             _working.ToolbarOpacityPercent = IndexToOpacity(_opacityCombo.SelectedIndex);
+            _working.PinAlwaysOnTop = _pinTopMostCheck.Checked;
             _working.CaptureAllMonitors = _allMonitorsCheck.Checked;
             _working.CopyToClipboard = _clipboardCheck.Checked;
             _working.ShowToast = _toastCheck.Checked;

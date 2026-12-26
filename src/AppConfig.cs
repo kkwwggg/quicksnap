@@ -40,6 +40,7 @@ namespace QuickSnap
         public bool EnableAnnotationMode { get; set; }
         public int DelaySeconds { get; set; }
 
+        public bool PinAlwaysOnTop { get; set; }
         public bool AutoDockEdge { get; set; }
         public int ToolbarOpacityPercent { get; set; }
         public bool StartWithWindows { get; set; }
@@ -81,8 +82,9 @@ namespace QuickSnap
             EnableAnnotationMode = false;
             DelaySeconds = 3;
 
-            AutoDockEdge = true;
-            ToolbarOpacityPercent = 95;
+            PinAlwaysOnTop = true;
+            AutoDockEdge = false;
+            ToolbarOpacityPercent = 96;
             StartWithWindows = false;
 
             ToolbarX = -1;
@@ -114,6 +116,7 @@ namespace QuickSnap
             copy.ShowToast = ShowToast;
             copy.EnableAnnotationMode = EnableAnnotationMode;
             copy.DelaySeconds = DelaySeconds;
+            copy.PinAlwaysOnTop = PinAlwaysOnTop;
             copy.AutoDockEdge = AutoDockEdge;
             copy.ToolbarOpacityPercent = ToolbarOpacityPercent;
             copy.StartWithWindows = StartWithWindows;
@@ -334,6 +337,10 @@ namespace QuickSnap
             {
                 cfg.DelaySeconds = (iVal == 5) ? 5 : 3;
             }
+            else if (key == "PinAlwaysOnTop" && bool.TryParse(val, out bVal))
+            {
+                cfg.PinAlwaysOnTop = bVal;
+            }
             else if (key == "AutoDockEdge" && bool.TryParse(val, out bVal))
             {
                 cfg.AutoDockEdge = bVal;
@@ -396,6 +403,7 @@ namespace QuickSnap
                 sb.AppendLine("ShowToast=" + ShowToast.ToString());
                 sb.AppendLine("EnableAnnotationMode=" + EnableAnnotationMode.ToString());
                 sb.AppendLine("DelaySeconds=" + DelaySeconds.ToString());
+                sb.AppendLine("PinAlwaysOnTop=" + PinAlwaysOnTop.ToString());
                 sb.AppendLine("AutoDockEdge=" + AutoDockEdge.ToString());
                 sb.AppendLine("ToolbarOpacityPercent=" + ToolbarOpacityPercent.ToString());
                 sb.AppendLine("ToolbarX=" + ToolbarX.ToString());

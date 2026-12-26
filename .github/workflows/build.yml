@@ -30,6 +30,7 @@ jobs:
             src\NativeMethods.cs ^
             src\FolderPickerHelper.cs ^
             src\StartupHelper.cs ^
+            src\DesktopShortcutHelper.cs ^
             src\AppConfig.cs ^
             src\ScreenCapturer.cs ^
             src\IconFactory.cs ^
